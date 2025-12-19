@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Login - Rastreagro</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo Rastreagro" class="logo">
+</head>
+<body> 
+    <div class="login-container">
+       
+
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            <div class="flash-messages">
+              {% for message in messages %}
+                <p>{{ message }}</p>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        <form action="{{ url_for('login') }}" method="post">
+            <label>Telefone:</label>
+            <input type="text" name="telefone" required>
+            <button type="submit">Entrar</button>
+        </form>
+    </div>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Usuário - Rastreagro</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="page-container">
+
+    <!-- HEADER -->
+    <div class="header">
+        <h1>Área do Usuário</h1>
+        <a href="{{ url_for('logout') }}" class="btn-logout">Logout</a>
+    </div>
+
+    <!-- CONTAINER DE DOWNLOAD -->
+    <div class="card">
+        <h2>Arquivos Disponíveis para Download</h2>
+
+        {% if files %}
+            <ul class="file-list">
+                {% for file in files %}
+                    <li>
+                        <span>{{ file.filename }}</span>
+                        <a href="{{ url_for('download', filename=file.filename) }}">
+                            Download
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p>Nenhum arquivo disponível no momento.</p>
+        {% endif %}
+    </div>
+
+</div>
+
+</body>
+</html>

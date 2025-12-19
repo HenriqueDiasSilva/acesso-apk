@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin - Rastreagro</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Admin Dashboard - Rastreagro</h1>
+        </header>
+
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            <div class="flash-messages">
+              {% for message in messages %}
+                <p>{{ message }}</p>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        <div class="admin-content">
+
+            <!-- Container 1: Cadastrar Usuário -->
+            <div class="card">
+                <h2>Cadastrar Usuário</h2>
+                <form action="{{ url_for('cadastrar_usuario') }}" method="post">
+                    <label>Nome:</label>
+                    <input type="text" name="nome" required>
+
+                    <label>Telefone:</label>
+                    <input type="text" name="telefone" required>
+
+                    <label>Perfil:</label>
+                    <select name="perfil" required>
+                        <option value="admin">Admin</option>
+                        <option value="user">Usuário</option>
+                    </select>
+
+                    <button type="submit">Cadastrar</button>
+                </form>
+            </div>
+
+            <!-- Container 2: Upload de Arquivo -->
+            <div class="card">
+                <h2>Upload de Arquivo</h2>
+                <form action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data">
+                    <input type="file" name="file" required>
+                    <button type="submit">Enviar</button>
+                </form>
+            </div>
+
+            <!-- Container 3: Arquivos Disponíveis para Download -->
+            <div class="card">
+                <h2>Arquivos Disponíveis</h2>
+                {% if files %}
+                    <ul>
+                        {% for file in files %}
+                            <li>{{ file.filename }} - <a href="{{ url_for('download', filename=file.filename) }}">Download</a></li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p>Nenhum arquivo disponível.</p>
+                {% endif %}
+            </div>
+
+            <!-- Container 4: Lista de Usuários -->
+            <div class="card full-width">
+                <h2>Usuários Cadastrados</h2>
+                {% if usuarios %}
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Nome</th>
+                            <th>Telefone</th>
+                            <th>Perfil</th>
+                            <th>Primeiro Acesso</th>
+                            <th>Último Acesso</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in usuarios %}
+                        <tr>
+                            <td>{{ u.nome }}</td>
+                            <td>{{ u.telefone }}</td>
+                            <td>{{ u.perfil }}</td>
+                            <td>{{ u.primeiro_acesso.strftime('%d/%m/%Y %H:%M:%S') if u.primeiro_acesso else '-' }}</td>
+                            <td>{{ u.ultimo_acesso.strftime('%d/%m/%Y %H:%M:%S') if u.ultimo_acesso else '-' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                    <p>Nenhum usuário cadastrado.</p>
+                {% endif %}
+            </div>
+
+        </div>
+
+        <!-- Botão Logout no final -->
+        <footer>
+            <a href="{{ url_for('logout') }}" class="btn-logout">Logout</a>
+        </footer>
+
+    </div>
+</body>
+</html>
