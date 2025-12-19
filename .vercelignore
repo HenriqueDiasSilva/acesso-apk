@@ -1,0 +1,10 @@
+__pycache__
+*.pyc
+*.pyo
+*.db
+uploads/
+.git
+.gitignore
+venv/
+env/
+*.log

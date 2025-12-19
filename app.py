@@ -11,10 +11,19 @@ app = Flask(__name__)
 app.secret_key = "rastreagro_secret_key"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-UPLOAD_FOLDER = os.path.join(BASE_DIR, 'uploads')
+
+# Em produção (Vercel), usa /tmp para uploads e banco
+# Em desenvolvimento, usa pastas locais
+if os.environ.get('VERCEL'):
+    UPLOAD_FOLDER = '/tmp/uploads'
+    DATABASE_PATH = '/tmp/site.db'
+else:
+    UPLOAD_FOLDER = os.path.join(BASE_DIR, 'uploads')
+    DATABASE_PATH = os.path.join(BASE_DIR, 'site.db')
+
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///site.db'
+app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{DATABASE_PATH}'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 
@@ -41,9 +50,13 @@ class File(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     filename = db.Column(db.String(200), nullable=False)
 
-# Cria banco
-with app.app_context():
-    db.create_all()
+# Inicializa o banco antes da primeira requisição
+@app.before_request
+def init_db():
+    if not hasattr(app, '_db_initialized'):
+        with app.app_context():
+            db.create_all()
+        app._db_initialized = True
 
 # ==========================
 # FUNÇÕES AUXILIARES
@@ -121,7 +134,8 @@ def termo():
         db.session.commit()
         return redirect(url_for('dashboard'))
 
-    return render_template('termo.html')
+    # Passa o usuário para o template
+    return render_template('termo.html', usuario=user)
 
 # ==========================
 # DASHBOARD
