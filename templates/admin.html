@@ -64,15 +64,15 @@
         {% if files and files|length > 0 %}
           <ul class="list">
             {% for f in files %}
-              <li class="list__item">
-                <div class="list__content">
-                  <span class="list__title">{{ f.filename }}</span>
-                </div>
+                <li class="list__item">
+                    <div class="list__content">
+                    <span class="list__title">{{ f }}</span>
+                    </div>
 
-                <div class="list__actions">
-                  <a class="btn btn--ghost" href="{{ url_for('download', filename=f.filename) }}">Download</a>
-                </div>
-              </li>
+                    <div class="list__actions">
+                    <a class="btn btn--ghost" href="{{ url_for('download', filename=f) }}">Download</a>
+                    </div>
+                </li>
             {% endfor %}
           </ul>
         {% else %}

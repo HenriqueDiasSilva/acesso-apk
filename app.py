@@ -33,10 +33,6 @@ if not SUPABASE_URL or not SUPABASE_KEY:
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
-class File(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    filename = db.Column(db.String(200), nullable=False)
-
 # ==========================
 # DADOS INICIAIS
 # ==========================
@@ -52,6 +48,22 @@ USUARIOS_INICIAIS = [
     {"nome": "JOÃO TIAGO ANTUNES", "telefone": "63984059440", "perfil": "admin"},
     {"nome": "VICTÓRIA LOCATELLI THEODORO DOS SANTOS", "telefone": "63992107840", "perfil": "admin"},
 ]
+
+def list_uploaded_files():
+    folder = app.config["UPLOAD_FOLDER"]
+    try:
+        names = os.listdir(folder)
+    except FileNotFoundError:
+        return []
+
+    files = []
+    for name in names:
+        full = os.path.join(folder, name)
+        if os.path.isfile(full):
+            files.append(name)
+
+    files.sort()
+    return files
 
 # ==========================
 # INIT DB + CARGA INICIAL
@@ -176,7 +188,7 @@ def dashboard():
         return redirect(url_for('admin'))
 
     # Buscar arquivos
-    files = File.query.all()
+    files = list_uploaded_files()
 
     return render_template('user.html', files=files)
 
@@ -200,7 +212,7 @@ def admin():
     usuarios_response = supabase.table('users').select('*').execute()
     usuarios = usuarios_response.data if usuarios_response.data else []
 
-    files = File.query.all()
+    files = list_uploaded_files()
 
     return render_template('admin.html', usuarios=usuarios, files=files)
 
@@ -302,9 +314,12 @@ def toggle_usuario(toggle_user_id):
 # ==========================
 # DOWNLOAD
 # ==========================
-@app.route('/download/<path:filename>')
+@app.route("/download/<path:filename>")
 def download(filename):
-    base = app.config['UPLOAD_FOLDER']
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    base = app.config["UPLOAD_FOLDER"]
     full_path = safe_join(base, filename)
 
     if not full_path or not os.path.isfile(full_path):
