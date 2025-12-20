@@ -1,10 +1,9 @@
 import os
 from datetime import datetime
 from flask import Flask, render_template, request, redirect, url_for, session, send_from_directory, flash, abort
-from werkzeug.utils import secure_filename
+from werkzeug.utils import secure_filename, safe_join
 from supabase import create_client, Client
 from dotenv import load_dotenv
-from werkzeug.utils import safe_join
 
 # Carregar variáveis de ambiente
 load_dotenv()
@@ -12,15 +11,22 @@ load_dotenv()
 # ==========================
 # CONFIGURAÇÃO
 # ==========================
-app = Flask(__name__)
-app.secret_key = os.getenv('SECRET_KEY', 'rastreagro_secret_key')
 
-UPLOAD_FOLDER = os.path.join(BASE_DIR, 'uploads')
-app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+# 1) Defina BASE_DIR antes de usar
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+app = Flask(__name__)
+app.secret_key = os.getenv("SECRET_KEY", "rastreagro_secret_key")
+
+# 2) No Vercel, escreva em /tmp (filesystem não é persistente)
+UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER", "/tmp/uploads")
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 
 # Configuração do Supabase
-SUPABASE_URL = os.getenv('SUPABASE_URL')
-SUPABASE_KEY = os.getenv('SUPABASE_KEY')
+SUPABASE_URL = os.getenv("SUPABASE_URL")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 
 if not SUPABASE_URL or not SUPABASE_KEY:
     raise ValueError("SUPABASE_URL e SUPABASE_KEY devem estar definidos no arquivo .env")
