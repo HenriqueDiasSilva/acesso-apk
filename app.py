@@ -1,50 +1,37 @@
 import os
 from datetime import datetime
 from flask import Flask, render_template, request, redirect, url_for, session, send_from_directory, flash
-from flask_sqlalchemy import SQLAlchemy
 from werkzeug.utils import secure_filename
+from supabase import create_client, Client
+from dotenv import load_dotenv
+
+# Carregar variáveis de ambiente
+load_dotenv()
 
 # ==========================
 # CONFIGURAÇÃO
 # ==========================
 app = Flask(__name__)
-app.secret_key = "rastreagro_secret_key"
+app.secret_key = os.getenv('SECRET_KEY', 'rastreagro_secret_key')
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-
 UPLOAD_FOLDER = os.path.join(BASE_DIR, 'uploads')
-DATABASE_PATH = os.path.join(BASE_DIR, 'site.db')
-
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
-app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{DATABASE_PATH}'
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 
-db = SQLAlchemy(app)
+# Configuração do Supabase
+SUPABASE_URL = os.getenv('SUPABASE_URL')
+SUPABASE_KEY = os.getenv('SUPABASE_KEY')
+
+if not SUPABASE_URL or not SUPABASE_KEY:
+    raise ValueError("SUPABASE_URL e SUPABASE_KEY devem estar definidos no arquivo .env")
+
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 # ==========================
-# MODELOS
+# DADOS INICIAIS
 # ==========================
-class User(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    nome = db.Column(db.String(100), nullable=False)
-    telefone = db.Column(db.String(20), unique=True, nullable=False)
-    perfil = db.Column(db.String(10), nullable=False)  # admin | user
-    ativo = db.Column(db.Boolean, default=True)
-
-    primeiro_acesso = db.Column(db.DateTime)
-    ultimo_acesso = db.Column(db.DateTime)
-
-    termo_aceito = db.Column(db.Boolean, default=False)
-    termo_data_hora = db.Column(db.DateTime)
-    termo_ip = db.Column(db.String(45))
-    termo_app = db.Column(db.String(100))
-
-
-class File(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    filename = db.Column(db.String(200), nullable=False)
 
 USUARIOS_INICIAIS = [
     {"nome": "HENRIQUE ROMA TROVO", "telefone": "06598912121", "perfil": "user"},
@@ -64,19 +51,23 @@ USUARIOS_INICIAIS = [
 @app.before_request
 def init_db():
     if not hasattr(app, '_db_init'):
-        db.create_all()
+        try:
+            for u in USUARIOS_INICIAIS:
+                # Verificar se usuário já existe
+                response = supabase.table('users').select('*').eq('telefone', u["telefone"]).execute()
 
-        for u in USUARIOS_INICIAIS:
-            existe = User.query.filter_by(telefone=u["telefone"]).first()
-            if not existe:
-                db.session.add(User(
-                    nome=u["nome"],
-                    telefone=u["telefone"],
-                    perfil=u["perfil"],
-                    ativo=True
-                ))
-        db.session.commit()
-        app._db_init = True
+                if not response.data:
+                    # Inserir usuário se não existir
+                    supabase.table('users').insert({
+                        'nome': u["nome"],
+                        'telefone': u["telefone"],
+                        'perfil': u["perfil"],
+                        'ativo': True
+                    }).execute()
+
+            app._db_init = True
+        except Exception as e:
+            print(f"Erro ao inicializar usuários: {e}")
 
 
 # ==========================
@@ -101,21 +92,26 @@ def login():
             flash("Informe o telefone")
             return render_template('login.html')
 
-        user = User.query.filter_by(telefone=telefone, ativo=True).first()
+        # Buscar usuário ativo no Supabase
+        response = supabase.table('users').select('*').eq('telefone', telefone).eq('ativo', True).execute()
 
-        if not user:
+        if not response.data:
             flash("Usuário não autorizado ou desativado")
             return render_template('login.html')
 
-        agora = datetime.now()
-        if not user.primeiro_acesso:
-            user.primeiro_acesso = agora
-        user.ultimo_acesso = agora
-        db.session.commit()
+        user = response.data[0]
+        agora = datetime.now().isoformat()
 
-        session['user_id'] = user.id
+        # Atualizar acessos
+        update_data = {'ultimo_acesso': agora}
+        if not user.get('primeiro_acesso'):
+            update_data['primeiro_acesso'] = agora
 
-        if not user.termo_aceito:
+        supabase.table('users').update(update_data).eq('id', user['id']).execute()
+
+        session['user_id'] = user['id']
+
+        if not user.get('termo_aceito'):
             return redirect(url_for('termo'))
 
         return redirect(url_for('dashboard'))
@@ -131,14 +127,22 @@ def termo():
     if 'user_id' not in session:
         return redirect(url_for('login'))
 
-    user = User.query.get(session['user_id'])
+    # Buscar usuário
+    response = supabase.table('users').select('*').eq('id', session['user_id']).execute()
+
+    if not response.data:
+        return redirect(url_for('login'))
+
+    user = response.data[0]
 
     if request.method == 'POST':
-        user.termo_aceito = True
-        user.termo_data_hora = datetime.now()
-        user.termo_ip = get_ip()
-        user.termo_app = 'RASTREAGRO – APP v1.0'
-        db.session.commit()
+        supabase.table('users').update({
+            'termo_aceito': True,
+            'termo_data_hora': datetime.now().isoformat(),
+            'termo_ip': get_ip(),
+            'termo_app': 'RASTREAGRO – APP v1.0'
+        }).eq('id', user['id']).execute()
+
         return redirect(url_for('dashboard'))
 
     return render_template('termo.html', usuario=user)
@@ -152,12 +156,21 @@ def dashboard():
     if 'user_id' not in session:
         return redirect(url_for('login'))
 
-    user = User.query.get(session['user_id'])
+    # Buscar usuário
+    response = supabase.table('users').select('*').eq('id', session['user_id']).execute()
 
-    if user.perfil == 'admin':
+    if not response.data:
+        return redirect(url_for('login'))
+
+    user = response.data[0]
+
+    if user['perfil'] == 'admin':
         return redirect(url_for('admin'))
 
-    files = File.query.all()
+    # Buscar arquivos
+    files_response = supabase.table('files').select('*').execute()
+    files = files_response.data if files_response.data else []
+
     return render_template('user.html', files=files)
 
 
@@ -166,12 +179,24 @@ def dashboard():
 # ==========================
 @app.route('/admin')
 def admin():
-    admin_user = User.query.get(session.get('user_id'))
-    if not admin_user or admin_user.perfil != 'admin':
+    user_id = session.get('user_id')
+    if not user_id:
         return redirect(url_for('login'))
 
-    usuarios = User.query.all()
-    files = File.query.all()
+    # Buscar usuário admin
+    response = supabase.table('users').select('*').eq('id', user_id).execute()
+
+    if not response.data or response.data[0]['perfil'] != 'admin':
+        return redirect(url_for('login'))
+
+    # Buscar todos os usuários
+    usuarios_response = supabase.table('users').select('*').execute()
+    usuarios = usuarios_response.data if usuarios_response.data else []
+
+    # Buscar todos os arquivos
+    files_response = supabase.table('files').select('*').execute()
+    files = files_response.data if files_response.data else []
+
     return render_template('admin.html', usuarios=usuarios, files=files)
 
 
@@ -180,20 +205,32 @@ def admin():
 # ==========================
 @app.route('/cadastrar_usuario', methods=['POST'])
 def cadastrar_usuario():
-    admin_user = User.query.get(session.get('user_id'))
-    if not admin_user or admin_user.perfil != 'admin':
+    user_id = session.get('user_id')
+    if not user_id:
+        return redirect(url_for('login'))
+
+    # Verificar se é admin
+    response = supabase.table('users').select('*').eq('id', user_id).execute()
+    if not response.data or response.data[0]['perfil'] != 'admin':
         return redirect(url_for('login'))
 
     nome = request.form.get('nome')
     telefone = request.form.get('telefone')
     perfil = request.form.get('perfil')
 
-    if User.query.filter_by(telefone=telefone).first():
+    # Verificar se telefone já existe
+    existing = supabase.table('users').select('*').eq('telefone', telefone).execute()
+    if existing.data:
         flash("Telefone já cadastrado")
         return redirect(url_for('admin'))
 
-    db.session.add(User(nome=nome, telefone=telefone, perfil=perfil, ativo=True))
-    db.session.commit()
+    # Inserir novo usuário
+    supabase.table('users').insert({
+        'nome': nome,
+        'telefone': telefone,
+        'perfil': perfil,
+        'ativo': True
+    }).execute()
 
     flash("Usuário cadastrado com sucesso")
     return redirect(url_for('admin'))
@@ -202,22 +239,35 @@ def cadastrar_usuario():
 # ==========================
 # ATIVAR / DESATIVAR
 # ==========================
-@app.route('/toggle_usuario/<int:user_id>', methods=['POST'])
-def toggle_usuario(user_id):
-    admin_user = User.query.get(session.get('user_id'))
-    if not admin_user or admin_user.perfil != 'admin':
+@app.route('/toggle_usuario/<int:toggle_user_id>', methods=['POST'])
+def toggle_usuario(toggle_user_id):
+    admin_id = session.get('user_id')
+    if not admin_id:
         return redirect(url_for('login'))
 
-    usuario = User.query.get_or_404(user_id)
+    # Verificar se é admin
+    response = supabase.table('users').select('*').eq('id', admin_id).execute()
+    if not response.data or response.data[0]['perfil'] != 'admin':
+        return redirect(url_for('login'))
 
-    if usuario.perfil == 'admin':
+    # Buscar usuário a ser toggleado
+    usuario_response = supabase.table('users').select('*').eq('id', toggle_user_id).execute()
+
+    if not usuario_response.data:
+        flash("Usuário não encontrado")
+        return redirect(url_for('admin'))
+
+    usuario = usuario_response.data[0]
+
+    if usuario['perfil'] == 'admin':
         flash("Administradores não podem ser desativados")
         return redirect(url_for('admin'))
 
-    usuario.ativo = not usuario.ativo
-    db.session.commit()
+    # Toggle ativo
+    novo_status = not usuario['ativo']
+    supabase.table('users').update({'ativo': novo_status}).eq('id', toggle_user_id).execute()
 
-    flash(f"Usuário {usuario.nome} {'ativado' if usuario.ativo else 'desativado'}")
+    flash(f"Usuário {usuario['nome']} {'ativado' if novo_status else 'desativado'}")
     return redirect(url_for('admin'))
 
 
@@ -226,8 +276,13 @@ def toggle_usuario(user_id):
 # ==========================
 @app.route('/upload', methods=['POST'])
 def upload():
-    admin_user = User.query.get(session.get('user_id'))
-    if not admin_user or admin_user.perfil != 'admin':
+    admin_id = session.get('user_id')
+    if not admin_id:
+        return redirect(url_for('login'))
+
+    # Verificar se é admin
+    response = supabase.table('users').select('*').eq('id', admin_id).execute()
+    if not response.data or response.data[0]['perfil'] != 'admin':
         return redirect(url_for('login'))
 
     file = request.files.get('file')
@@ -238,8 +293,8 @@ def upload():
     filename = secure_filename(file.filename)
     file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
 
-    db.session.add(File(filename=filename))
-    db.session.commit()
+    # Inserir registro do arquivo
+    supabase.table('files').insert({'filename': filename}).execute()
 
     flash("Arquivo enviado com sucesso")
     return redirect(url_for('admin'))
