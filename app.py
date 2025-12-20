@@ -20,8 +20,6 @@ app.secret_key = os.getenv("SECRET_KEY", "rastreagro_secret_key")
 
 # 2) No Vercel, escreva em /tmp (filesystem não é persistente)
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 
 # Configuração do Supabase
