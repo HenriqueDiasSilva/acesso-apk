@@ -98,6 +98,14 @@ footer {
     background-color: #c82333;
 }
 
+.topbar {
+    margin-top: 500px !important;
+}
+
+.topbar__right {
+    margin-bottom: 8px !important;
+}
+
 body, html {
     height: 100%;
     margin: 0;
