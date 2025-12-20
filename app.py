@@ -171,10 +171,6 @@ def dashboard():
     if user['perfil'] == 'admin':
         return redirect(url_for('admin'))
 
-    # Buscar arquivos
-    files_response = supabase.table('files').select('*').execute()
-    files = files_response.data if files_response.data else []
-
     return render_template('user.html', files=files)
 
 
@@ -196,10 +192,6 @@ def admin():
     # Buscar todos os usuários
     usuarios_response = supabase.table('users').select('*').execute()
     usuarios = usuarios_response.data if usuarios_response.data else []
-
-    # Buscar todos os arquivos
-    files_response = supabase.table('files').select('*').execute()
-    files = files_response.data if files_response.data else []
 
     return render_template('admin.html', usuarios=usuarios, files=files)
 
