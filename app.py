@@ -33,6 +33,10 @@ if not SUPABASE_URL or not SUPABASE_KEY:
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
+class File(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    filename = db.Column(db.String(200), nullable=False)
+
 # ==========================
 # DADOS INICIAIS
 # ==========================
@@ -171,6 +175,9 @@ def dashboard():
     if user['perfil'] == 'admin':
         return redirect(url_for('admin'))
 
+    # Buscar arquivos
+    files = File.query.all()
+
     return render_template('user.html', files=files)
 
 
@@ -192,6 +199,8 @@ def admin():
     # Buscar todos os usuários
     usuarios_response = supabase.table('users').select('*').execute()
     usuarios = usuarios_response.data if usuarios_response.data else []
+
+    files = File.query.all()
 
     return render_template('admin.html', usuarios=usuarios, files=files)
 
