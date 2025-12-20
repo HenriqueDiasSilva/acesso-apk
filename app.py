@@ -1,9 +1,10 @@
 import os
 from datetime import datetime
-from flask import Flask, render_template, request, redirect, url_for, session, send_from_directory, flash
+from flask import Flask, render_template, request, redirect, url_for, session, send_from_directory, flash, abort
 from werkzeug.utils import secure_filename
 from supabase import create_client, Client
 from dotenv import load_dotenv
+from werkzeug.utils import safe_join
 
 # Carregar variáveis de ambiente
 load_dotenv()
@@ -14,10 +15,7 @@ load_dotenv()
 app = Flask(__name__)
 app.secret_key = os.getenv('SECRET_KEY', 'rastreagro_secret_key')
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 UPLOAD_FOLDER = os.path.join(BASE_DIR, 'uploads')
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 
 # Configuração do Supabase
@@ -270,12 +268,6 @@ def toggle_usuario(toggle_user_id):
     flash(f"Usuário {usuario['nome']} {'ativado' if novo_status else 'desativado'}")
     return redirect(url_for('admin'))
 
-
-# ==========================
-# UPLOAD
-# ==========================
-@app.route('/upload', methods=['POST'])
-def upload():
     admin_id = session.get('user_id')
     if not admin_id:
         return redirect(url_for('login'))
@@ -303,9 +295,15 @@ def upload():
 # ==========================
 # DOWNLOAD
 # ==========================
-@app.route('/download/<filename>')
+@app.route('/download/<path:filename>')
 def download(filename):
-    return send_from_directory(app.config['UPLOAD_FOLDER'], filename, as_attachment=True)
+    base = app.config['UPLOAD_FOLDER']
+    full_path = safe_join(base, filename)
+
+    if not full_path or not os.path.isfile(full_path):
+        abort(404)
+
+    return send_from_directory(base, filename, as_attachment=True)
 
 
 # ==========================
@@ -315,7 +313,6 @@ def download(filename):
 def logout():
     session.clear()
     return redirect(url_for('login'))
-
 
 # ==========================
 # RUN

@@ -1,88 +1,142 @@
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
-    <meta charset="UTF-8">
-    <title>Admin - Rastreagro</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin - Rastreagro</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
 
-<div class="container">
+  <div class="page">
+    <header class="topbar">
+      <div class="topbar__left">
+        <h1 class="topbar__title">Admin Dashboard</h1>
+        <p class="topbar__subtitle">Gerencie usuários e visualize os arquivos disponíveis.</p>
+      </div>
 
-    <h1>Admin Dashboard</h1>
+      <div class="topbar__right">
+        <a href="{{ url_for('logout') }}" class="btn btn--danger">Logout</a>
+      </div>
+    </header>
 
-    <!-- CADASTRO -->
-    <div class="card">
-        <h2>Cadastrar Usuário</h2>
-        <form action="{{ url_for('cadastrar_usuario') }}" method="post">
-            <input type="text" name="nome" placeholder="Nome" required>
-            <input type="text" name="telefone" placeholder="Telefone" required>
-            <select name="perfil">
-                <option value="user">Usuário</option>
-                <option value="admin">Admin</option>
+    <main class="grid">
+
+      <!-- CADASTRO -->
+      <section class="card">
+        <div class="card__header">
+          <h2 class="card__title">Cadastrar Usuário</h2>
+          <p class="card__desc">Adicione um novo usuário informando nome, telefone e perfil.</p>
+        </div>
+
+        <form class="form" action="{{ url_for('cadastrar_usuario') }}" method="post">
+          <div class="form__row">
+            <label class="form__label">Nome</label>
+            <input class="input" type="text" name="nome" placeholder="Nome completo" required>
+          </div>
+
+          <div class="form__row">
+            <label class="form__label">Telefone</label>
+            <input class="input" type="text" name="telefone" placeholder="Ex: 63999999999" required>
+          </div>
+
+          <div class="form__row">
+            <label class="form__label">Perfil</label>
+            <select class="input" name="perfil">
+              <option value="user">Usuário</option>
+              <option value="admin">Admin</option>
             </select>
-            <button type="submit">Cadastrar</button>
-        </form>
-    </div>
+          </div>
 
-    <!-- UPLOAD -->
-    <div class="card">
-        <h2>Upload de Arquivo</h2>
-        <form action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data">
-            <input type="file" name="file" required>
-            <button type="submit">Enviar</button>
+          <div class="form__actions">
+            <button class="btn btn--primary" type="submit">Cadastrar</button>
+          </div>
         </form>
-    </div>
+      </section>
 
-    <!-- ARQUIVOS -->
-    <div class="card">
-        <h2>Arquivos Disponíveis</h2>
-        <ul>
+      <!-- ARQUIVOS -->
+      <section class="card">
+        <div class="card__header">
+          <h2 class="card__title">Arquivos Disponíveis</h2>
+          <p class="card__desc">Lista de arquivos disponíveis para download.</p>
+        </div>
+
+        {% if files and files|length > 0 %}
+          <ul class="list">
             {% for f in files %}
-            <li>
-                {{ f.filename }}
-                <a href="{{ url_for('download', filename=f.filename) }}">Download</a>
-            </li>
-            {% endfor %}
-        </ul>
-    </div>
+              <li class="list__item">
+                <div class="list__content">
+                  <span class="list__title">{{ f.filename }}</span>
+                </div>
 
-    <!-- USUÁRIOS -->
-    <div class="card">
-        <h2>Usuários Cadastrados</h2>
-        <table>
-            <tr>
-                <th>Nome</th>
-                <th>Telefone</th>
-                <th>Perfil</th>
-                <th>Status</th>
-                <th>Ação</th>
-            </tr>
-            {% for u in usuarios %}
-            <tr>
-                <td>{{ u.nome }}</td>
-                <td>{{ u.telefone }}</td>
-                <td>{{ u.perfil }}</td>
-                <td>{{ 'Ativo' if u.ativo else 'Inativo' }}</td>
-                <td>
-                    {% if u.id != session['user_id'] %}
-                    <form action="{{ url_for('toggle_usuario', user_id=u.id) }}" method="post">
-                        <button type="submit">
+                <div class="list__actions">
+                  <a class="btn btn--ghost" href="{{ url_for('download', filename=f.filename) }}">Download</a>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="empty">Nenhum arquivo disponível no momento.</p>
+        {% endif %}
+      </section>
+
+      <!-- USUÁRIOS -->
+      <section class="card card--full">
+        <div class="card__header">
+          <h2 class="card__title">Usuários Cadastrados</h2>
+          <p class="card__desc">Ative/desative usuários (admins não podem ser desativados).</p>
+        </div>
+
+        {% if usuarios and usuarios|length > 0 %}
+          <div class="tablewrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Nome</th>
+                  <th>Telefone</th>
+                  <th>Perfil</th>
+                  <th>Status</th>
+                  <th style="width: 160px;">Ação</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for u in usuarios %}
+                  <tr>
+                    <td>{{ u.nome }}</td>
+                    <td>{{ u.telefone }}</td>
+                    <td>
+                      <span class="pill {{ 'pill--admin' if u.perfil == 'admin' else 'pill--user' }}">
+                        {{ u.perfil }}
+                      </span>
+                    </td>
+                    <td>
+                      <span class="pill {{ 'pill--ok' if u.ativo else 'pill--off' }}">
+                        {{ 'Ativo' if u.ativo else 'Inativo' }}
+                      </span>
+                    </td>
+                    <td>
+                      {% if u.id != session['user_id'] %}
+                        <form action="{{ url_for('toggle_usuario', toggle_user_id=u.id) }}" method="post">
+                          <button class="btn {{ 'btn--danger' if u.ativo else 'btn--primary' }}" type="submit">
                             {{ 'Desativar' if u.ativo else 'Ativar' }}
-                        </button>
-                    </form>
-                    {% else %}
-                        —
-                    {% endif %}
-                </td>
-            </tr>
-            {% endfor %}
-        </table>
-    </div>
+                          </button>
+                        </form>
+                      {% else %}
+                        <span class="muted">—</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="empty">Nenhum usuário cadastrado.</p>
+        {% endif %}
+      </section>
 
-    <a href="{{ url_for('logout') }}" class="btn-logout">Logout</a>
-
-</div>
+    </main>
+  </div>
 
 </body>
 </html>
