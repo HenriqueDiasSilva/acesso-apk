@@ -32,20 +32,8 @@ if not SUPABASE_URL or not SUPABASE_KEY:
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 # ==========================
-# DADOS INICIAIS
+# FUNÇÕES AUXILIARES
 # ==========================
-
-USUARIOS_INICIAIS = [
-    {"nome": "HENRIQUE ROMA TROVO", "telefone": "06598912121", "perfil": "user"},
-    {"nome": "OSVALDO TROVO NETO", "telefone": "14450264819", "perfil": "user"},
-    {"nome": "DANNILO DE ALMEIDA TROVO", "telefone": "85193860168", "perfil": "user"},
-    {"nome": "PRISCYLLA BORGES FARIA TROVO", "telefone": "02339144124", "perfil": "user"},
-    {"nome": "PAULO CESAR DE ALMEIDA TROVO", "telefone": "18646297896", "perfil": "user"},
-    {"nome": "MARCO ANTÔNIO DE ALMEIDA TROVO", "telefone": "14450588800", "perfil": "user"},
-    {"nome": "HENRIQUE DIAS", "telefone": "63984144070", "perfil": "admin"},
-    {"nome": "JOÃO TIAGO ANTUNES", "telefone": "63984059440", "perfil": "admin"},
-    {"nome": "VICTÓRIA LOCATELLI THEODORO DOS SANTOS", "telefone": "63992107840", "perfil": "admin"},
-]
 
 def list_uploaded_files():
     folder = app.config["UPLOAD_FOLDER"]
@@ -63,34 +51,6 @@ def list_uploaded_files():
     files.sort()
     return files
 
-# ==========================
-# INIT DB + CARGA INICIAL
-# ==========================
-@app.before_request
-def init_db():
-    if not hasattr(app, '_db_init'):
-        try:
-            for u in USUARIOS_INICIAIS:
-                # Verificar se usuário já existe
-                response = supabase.table('users').select('*').eq('telefone', u["telefone"]).execute()
-
-                if not response.data:
-                    # Inserir usuário se não existir
-                    supabase.table('users').insert({
-                        'nome': u["nome"],
-                        'telefone': u["telefone"],
-                        'perfil': u["perfil"],
-                        'ativo': True
-                    }).execute()
-
-            app._db_init = True
-        except Exception as e:
-            print(f"Erro ao inicializar usuários: {e}")
-
-
-# ==========================
-# FUNÇÕES AUX
-# ==========================
 def get_ip():
     if request.headers.get('X-Forwarded-For'):
         return request.headers.get('X-Forwarded-For').split(',')[0]
@@ -104,14 +64,14 @@ def get_ip():
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        telefone = request.form.get('telefone')
+        cpf = request.form.get('cpf')
 
-        if not telefone:
-            flash("Informe o telefone")
+        if not cpf:
+            flash("Informe o CPF")
             return render_template('login.html')
 
         # Buscar usuário ativo no Supabase
-        response = supabase.table('users').select('*').eq('telefone', telefone).eq('ativo', True).execute()
+        response = supabase.table('users').select('*').eq('cpf', cpf).eq('ativo', True).execute()
 
         if not response.data:
             flash("Usuário não autorizado ou desativado")
@@ -230,24 +190,24 @@ def cadastrar_usuario():
         return redirect(url_for('login'))
 
     nome = request.form.get('nome')
-    telefone = request.form.get('telefone')
+    cpf = request.form.get('cpf')
     perfil = request.form.get('perfil')
 
-    # Verificar se telefone já existe
-    existing = supabase.table('users').select('*').eq('telefone', telefone).execute()
+    # Verificar se CPF já existe
+    existing = supabase.table('users').select('*').eq('cpf', cpf).execute()
     if existing.data:
-        flash("Telefone já cadastrado")
+        flash("CPF já cadastrado", "error")
         return redirect(url_for('admin'))
 
     # Inserir novo usuário
     supabase.table('users').insert({
         'nome': nome,
-        'telefone': telefone,
+        'cpf': cpf,
         'perfil': perfil,
         'ativo': True
     }).execute()
 
-    flash("Usuário cadastrado com sucesso")
+    flash(f"Usuário {nome} cadastrado com sucesso!", "success")
     return redirect(url_for('admin'))
 
 
@@ -269,43 +229,20 @@ def toggle_usuario(toggle_user_id):
     usuario_response = supabase.table('users').select('*').eq('id', toggle_user_id).execute()
 
     if not usuario_response.data:
-        flash("Usuário não encontrado")
+        flash("Usuário não encontrado", "error")
         return redirect(url_for('admin'))
 
     usuario = usuario_response.data[0]
 
     if usuario['perfil'] == 'admin':
-        flash("Administradores não podem ser desativados")
+        flash("Administradores não podem ser desativados", "error")
         return redirect(url_for('admin'))
 
     # Toggle ativo
     novo_status = not usuario['ativo']
     supabase.table('users').update({'ativo': novo_status}).eq('id', toggle_user_id).execute()
 
-    flash(f"Usuário {usuario['nome']} {'ativado' if novo_status else 'desativado'}")
-    return redirect(url_for('admin'))
-
-    admin_id = session.get('user_id')
-    if not admin_id:
-        return redirect(url_for('login'))
-
-    # Verificar se é admin
-    response = supabase.table('users').select('*').eq('id', admin_id).execute()
-    if not response.data or response.data[0]['perfil'] != 'admin':
-        return redirect(url_for('login'))
-
-    file = request.files.get('file')
-    if not file or file.filename == '':
-        flash("Nenhum arquivo selecionado")
-        return redirect(url_for('admin'))
-
-    filename = secure_filename(file.filename)
-    file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
-
-    # Inserir registro do arquivo
-    supabase.table('files').insert({'filename': filename}).execute()
-
-    flash("Arquivo enviado com sucesso")
+    flash(f"Usuário {usuario['nome']} {'ativado' if novo_status else 'desativado'}", "success")
     return redirect(url_for('admin'))
 
 

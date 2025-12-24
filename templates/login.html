@@ -2,29 +2,86 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - Rastreagro</title>
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='fav.ico') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo Rastreagro" class="logo">
 </head>
-<body> 
-    <div class="login-container">
-       
+<body class="login-page">
+    <div class="login-wrapper">
+        <div class="login-logo-container">
+            <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo Rastreagro" class="login-logo">
+        </div>
 
-        {% with messages = get_flashed_messages() %}
-          {% if messages %}
-            <div class="flash-messages">
-              {% for message in messages %}
-                <p>{{ message }}</p>
-              {% endfor %}
+        <div class="login-container">
+            <div class="login-header">
+                <h1 class="login-title">Bem-vindo</h1>
+                <p class="login-subtitle">Acesse sua conta Rastreagro</p>
             </div>
-          {% endif %}
-        {% endwith %}
 
-        <form action="{{ url_for('login') }}" method="post">
-            <label>CPF:</label>
-            <input type="text" name="telefone" required>
-            <button type="submit">Entrar</button>
-        </form>
+            {% with messages = get_flashed_messages() %}
+              {% if messages %}
+                <div class="flash-messages">
+                  {% for message in messages %}
+                    <p class="flash-message">{{ message }}</p>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            {% endwith %}
+
+            <form class="login-form" action="{{ url_for('login') }}" method="post">
+                <div class="form-group">
+                    <label class="form-label" for="cpf">CPF</label>
+                    <input
+                        class="form-input"
+                        type="text"
+                        id="cpf"
+                        name="cpf"
+                        placeholder="000.000.000-00"
+                        maxlength="14"
+                        required
+                        autocomplete="off">
+                </div>
+                <button class="btn-login" type="submit">
+                    <span>Entrar</span>
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                        <path d="M7.5 15L12.5 10L7.5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </button>
+            </form>
+
+            <div class="login-footer">
+                <p>Sistema de Distribuição de APKs</p>
+            </div>
+        </div>
     </div>
+
+    <script>
+        // Máscara de CPF automática
+        const cpfInput = document.getElementById('cpf');
+        const loginForm = document.querySelector('.login-form');
+        const loginBtn = document.querySelector('.btn-login');
+
+        cpfInput.addEventListener('input', function(e) {
+            let value = e.target.value.replace(/\D/g, '');
+
+            if (value.length <= 11) {
+                value = value.replace(/(\d{3})(\d)/, '$1.$2');
+                value = value.replace(/(\d{3})(\d)/, '$1.$2');
+                value = value.replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+            }
+
+            e.target.value = value;
+        });
+
+        // Remove formatação e adiciona loading ao enviar o formulário
+        loginForm.addEventListener('submit', function(e) {
+            cpfInput.value = cpfInput.value.replace(/\D/g, '');
+
+            // Adiciona loading ao botão
+            loginBtn.classList.add('loading');
+            loginBtn.disabled = true;
+        });
+    </script>
 </body>
 </html>
